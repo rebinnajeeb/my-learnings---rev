@@ -1,0 +1,37 @@
+!pip install openai
+
+import os
+from openai import OpenAI
+
+# set your API key
+os.environ["OPENAI_API_KEY"] = "your_api_key_here"
+
+client = OpenAI()
+
+# start with system prompt
+chat_history = [
+    {"role": "system", "content": "You are a helpful assistant."}
+]
+
+while True:
+    # take user input
+    user_input = input("You: ")
+    if user_input.lower() in ["exit", "quit"]:
+        print("Chat ended.")
+        break
+
+    # add user message to history
+    chat_history.append({"role": "user", "content": user_input})
+
+    # send full history to API
+    completion = client.chat.completions.create(
+        model="gpt-4.1",
+        messages=chat_history
+    )
+
+    # get assistant reply
+    response = completion.choices[0].message.content
+    print("Assistant:", response)
+
+    # add assistant reply back into history
+    chat_history.append({"role": "assistant", "content": response})

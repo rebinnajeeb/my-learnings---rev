@@ -1,0 +1,54 @@
+
+# pip install streamlit python-dotenv langchain-groq langchain-community
+
+import os
+import streamlit as st
+from dotenv import load_dotenv
+from langchain_groq import ChatGroq
+
+load_dotenv()
+
+st.set_page_config(
+    page_title="Rebin's Chatbot",
+    page_icon="🤖",
+    layout="centered"
+)
+
+
+st.title("💬 Rebin's Chatbot")
+st.write("Ask anything... I'm here to help 🚀")
+
+st.divider()
+
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
+
+for message in st.session_state.chat_history:
+    if message["role"] == "user":
+        st.chat_message("user").markdown(message["content"])
+    elif message["role"] == "assistant":
+        st.chat_message("assistant").markdown(message["content"])
+
+
+llm = ChatGroq(
+    model="llama-3.3-70b-versatile",
+    temperature=0.3,
+)
+user_prompt = st.chat_input("Type your message...")
+
+if user_prompt:
+ 
+    st.session_state.chat_history.append({"role": "user", "content": user_prompt})
+    st.chat_message("user").markdown(user_prompt)
+
+    with st.spinner("Thinking... 🤔"):
+        response = llm.invoke(
+            [
+                {"role": "system", "content": "You are a helpful assistant"},
+                *st.session_state.chat_history
+            ]
+        )
+        assistant_response = response.content
+
+    st.session_state.chat_history.append({"role": "assistant", "content": assistant_response})
+    st.chat_message("assistant").markdown(assistant_response)
