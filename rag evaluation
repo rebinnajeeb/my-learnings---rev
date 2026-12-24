@@ -1,0 +1,461 @@
+# Evaluation - Super Simple Version 👶
+
+## What's Happening (In Plain English)
+
+You built a bot that answers resume questions. But **how do you know if it's good?**
+
+Answer: **You grade it like a teacher.**
+
+---
+
+## The Flow (5 Steps)
+
+```
+STEP 1: Ask a test question
+        ↓
+        "What is Rebin's job?"
+        ↓
+STEP 2: Your bot tries to answer
+        ↓
+        "QA Engineer at Cognizant"
+        ↓ 
+STEP 3: Claude (the judge) compares:
+        ├─ Bot's answer vs. correct answer
+        ├─ Bot's answer vs. the question
+        ├─ Retrieved chunks quality
+        └─ Did bot have all info it needed?
+        ↓
+STEP 4: Claude gives 4 scores (0.0 - 1.0)
+        ├─ Faithfulness:         0.90 ✅
+        ├─ Answer Relevancy:     0.85 ✅
+        ├─ Contextual Precision: 0.82 ✅
+        └─ Contextual Recall:    0.88 ✅
+        ↓
+STEP 5: Check if all scores >= 0.7
+        ✅ PASS (bot is good!)
+```
+
+---
+
+## The 4 Scores Explained (Kid Version)
+
+Imagine your bot is a student taking a test.
+
+| Score | What Judge Asks | What It Means |
+|-------|-----------------|---------------|
+| **Faithfulness** | "Did you make stuff up?" | Did bot stick to the resume or hallucinate? |
+| **Answer Relevancy** | "Did you answer MY question?" | Did bot answer what I asked or something else? |
+| **Contextual Precision** | "Were your sources good?" | Did bot retrieve the RIGHT resume chunks? |
+| **Contextual Recall** | "Did you find all the info?" | Did bot find EVERYTHING needed to answer? |
+
+---
+
+## Example: One Test Question
+
+### Question:
+```
+"What is Muhammed's current job role?"
+```
+
+### Correct Answer (from resume):
+```
+"QA Automation Engineer at Cognizant Technology Solutions."
+```
+
+### Bot's Answer:
+```
+"QA Automation Engineer at Cognizant"
+```
+
+### Judge's Report:
+
+**Faithfulness:** 0.95 ✅
+- Judge: "Bot said 'QA Automation Engineer at Cognizant'. Is that in the resume chunks? YES. Did bot make stuff up? NO. Score: 0.95"
+
+**Answer Relevancy:** 0.90 ✅
+- Judge: "Question was 'What's the job role?'. Bot answered with job role. On-topic. Score: 0.90"
+
+**Contextual Precision:** 0.85 ✅
+- Judge: "Bot retrieved 3 chunks. Chunks 1-2 were about job role (good). Chunk 3 was about certifications (not needed). 2/3 relevant. Score: 0.85"
+
+**Contextual Recall:** 0.88 ✅
+- Judge: "Bot had all info about 'QA Automation Engineer' but missed 'Technology Solutions'. Almost complete. Score: 0.88"
+
+**Final: PASS** (all >= 0.7) ✅
+
+---
+
+## What Each Score Being LOW Means
+
+### If Faithfulness is LOW:
+```
+❌ Bot is hallucinating (making things up)
+🔧 Fix: Tighten the prompt ("ONLY use these chunks")
+```
+
+### If Answer Relevancy is LOW:
+```
+❌ Bot answered wrong question
+🔧 Fix: Make prompt clearer, improve question understanding
+```
+
+### If Contextual Precision is LOW:
+```
+❌ Retrieved chunks are bad quality
+🔧 Fix: Use better embedding model, reduce noise
+```
+
+### If Contextual Recall is LOW:
+```
+❌ Bot missed important information
+🔧 Fix: Retrieve more chunks (increase k from 3 to 5)
+```
+working of rag and deepeval for interview preperation(conversational)
+---
+How RAG Works (Simple Interview Answer)
+
+"So RAG stands for Retrieval-Augmented Generation. Here's how it works:
+
+Step 1: Preparation
+I take a resume PDF, break it into chunks, convert each chunk into numbers (embeddings), and store them in a Pinecone database.
+
+Step 2: When User Asks a Question
+The user asks: "What skills does Muhammed have?"
+
+Step 3: Retrieval
+The system converts the question to numbers and searches the database for similar chunks. It finds the 3 most relevant chunks about skills.
+
+Step 4: Generation
+I send those chunks + the question to Claude. Claude reads the chunks and answers based ONLY on what's in the resume.
+
+Result: A fact-based answer with no hallucination, because Claude only reads the resume chunks."
+
+---
+How Evaluation Works (Simple Interview Answer)
+
+"After building the RAG bot, I evaluate it using DeepEval. Here's the process:
+
+Step 1: Golden Dataset
+I create a test dataset with correct Q&A pairs (like an answer key):
+- Question: "What's his job?"
+- Correct Answer: "QA Automation Engineer"
+
+Step 2: Run Bot
+I ask my bot the same questions and capture:
+- Bot's answer
+- Chunks it retrieved
+
+Step 3: Claude Judges
+I use Claude as a judge. Claude reads:
+- What the bot answered
+- What the correct answer is
+- What chunks were retrieved
+
+Step 4: 4 Metrics
+Claude scores on 4 things:
+1. Faithfulness — Did bot make up info?
+2. Answer Relevancy — Did bot actually answer?
+3. Contextual Precision — Were retrieved chunks relevant?
+4. Contextual Recall — Did bot get all needed chunks?
+
+Result: I get scores for each metric. If all score above 0.7, the bot is good!"
+
+---
+That's it bro! Simple and interview-ready! ✅
+
+✻ Worked for 6s
+
+❯ bro say as talking.u missed we used prompt template in rag,bro say him everythng in simple english
+
+RAG Explanation (Talking to Interviewer)
+
+---
+"Okay so, I built a Resume Q&A bot using something called RAG. Let me explain how it works, bro.
+
+First, the setup:
+I take a resume PDF and break it into smaller chunks, right? Like chunk 1 might have skills, chunk 2 has experience. Then I convert each chunk into numbers — we call this embeddings. These get stored in a database called Pinecone.
+
+Then when a user asks a question:
+They ask something like 'What skills does the person have?' The system converts that question into numbers too, and searches the Pinecone database. It finds the 3 most similar chunks — the ones that match the question best.
+
+Here's the important part — the Prompt Template:
+Now I have the question + the relevant chunks. But I can't just dump them to Claude. I need to tell Claude exactly what to do. So I use a Prompt Template.
+
+The template is like instructions. It says:
+- 'You are a resume assistant'
+- 'Use ONLY these chunks I'm giving you'
+- 'If the answer is not here, say you can only answer about the resume'
+- 'Don't use outside knowledge'
+
+The template fills in like this:
+The chunks become {context}, the question becomes {question}. So the final prompt looks like:
+
+'Here's the resume: [chunks go here]
+Question: [question goes here]
+Answer only from the resume.'
+
+Then Claude reads that filled prompt and answers.
+
+So the whole flow is:
+1. User asks question
+2. Retriever finds chunks
+3. Prompt template fills with chunks + question
+4. Claude reads the filled prompt
+5. Claude answers based ONLY on those chunks
+
+That's how I avoid hallucination — Claude has no choice but to use only the resume."
+
+---
+Evaluation Explanation (Talking to Interviewer)
+
+---
+"After building the bot, I needed to evaluate it. So I used something called DeepEval.
+
+Here's what I did:
+
+First, I created a test dataset — basically an answer key. Questions with correct answers:
+- 'What's the job?' → 'QA Automation Engineer'
+- 'What certification?' → 'Claude Certified Architect'
+
+Then I ran my bot on these test questions and captured:
+- What the bot answered
+- What chunks it retrieved from the database
+
+Then I used Claude as a judge. Claude looks at:
+- The bot's answer
+- The correct answer
+- The chunks retrieved
+
+And Claude scores it on 4 metrics:
+
+1. Faithfulness — Did the bot make up stuff? Like did it say something that's not in the resume?
+
+2. Answer Relevancy — Did the bot actually answer the question? Like if I ask 'What skills?' and the bot says 'Yes', that's not relevant, right?
+
+3. Contextual Precision — Did the retriever get the RIGHT chunks? Like did it get chunks about skills when I asked about skills?
+
+4. Contextual Recall — Did the retriever get ALL the chunks it needed? Like if the answer needs 'Python AND Java', did it get both chunks?
+
+Each metric gets a score from 0 to 1. I set a threshold of 0.7, so if all four metrics score above 0.7, my bot is working well.
+
+This tells me two things:
+- Is the retriever working? (Precision + Recall metrics)
+- Is the generator working? (Faithfulness + Relevancy metrics) 
+
+So basically, I'm checking if my bot retrieves the right info AND generates good answers."
+
+
+
+
+Evaluation:
+
+"""
+SIMPLE EVALUATION FOR YOUR RAG BOT
+
+What this does:
+  Ask 3 test questions → Your bot answers → Claude grades each answer → Get scores
+
+The 4 grades are:
+  1. Faithfulness (0-1):      Did bot make stuff up or stick to the resume?
+  2. Answer Relevancy (0-1):  Did bot answer the actual question?
+  3. Contextual Precision:    Were the retrieved chunks good quality?
+  4. Contextual Recall:       Did bot retrieve all info needed?
+
+SETUP (Run on Google Colab):
+  Step 1: Install packages (run in Colab cell):
+    !pip install deepeval anthropic instructor langchain-community langchain-classic \
+      langchain-text-splitters langchain-huggingface langchain-pinecone pinecone \
+      langchain-anthropic sentence-transformers pypdf
+
+  Step 2: Set API keys (run in Colab cell):
+    import os
+    os.environ["ANTHROPIC_API_KEY"] = "sk-ant-your-key"
+    os.environ["PINECONE_API_KEY"] = "pcsk_your-key"
+
+  Step 3: Upload files (click folder icon):
+    - This file (evaluate_deepeval_SIMPLE.py)
+    - rag_utility.py
+    - Muhammed_Rebin_Najeeb_Resume.pdf
+
+  Step 4: Run (execute this script in Colab)
+"""
+
+# ============================================================================
+# STEP 1: IMPORTS (Bring in the tools we need)
+# ============================================================================
+
+import os
+from anthropic import Anthropic  # Talk to Claude
+import instructor  # Force Claude to respond in structured format (JSON)
+
+from deepeval.models import DeepEvalBaseLLM  # Base class for judges
+from deepeval.test_case import LLMTestCase  # Container for one test question
+from deepeval.metrics import (
+    FaithfulnessMetric,           # Check: Did bot hallucinate?
+    AnswerRelevancyMetric,        # Check: Did bot answer the question?
+    ContextualPrecisionMetric,    # Check: Were retrieved chunks good?
+    ContextualRecallMetric,       # Check: Did bot get ALL needed info?
+)
+from deepeval import evaluate  # Run the evaluation
+
+from rag_utility import build_qa_chain  # Your RAG bot
+
+# ============================================================================
+# STEP 2: GET API KEYS (You set these in Colab)
+# ============================================================================
+
+ANTHROPIC_API_KEY = os.environ["ANTHROPIC_API_KEY"]
+PINECONE_API_KEY = os.environ["PINECONE_API_KEY"]
+
+# ============================================================================
+# STEP 3: CREATE CLAUDE AS THE JUDGE
+# ============================================================================
+
+class SimpleJudge(DeepEvalBaseLLM):
+    """
+    This makes Claude into a judge that grades answers.
+
+    Why needed: DeepEval defaults to OpenAI (GPT), but we want Claude.
+    This class swaps Claude in.
+    """
+
+    def __init__(self, model="claude-sonnet-4-6"):
+        self.model_name = model
+        self.client = Anthropic()  # Connect to Claude API
+
+    def load_model(self):
+        """DeepEval needs this function."""
+        return self.client
+
+    def generate(self, prompt: str, schema) -> dict:
+        """
+        Send a grading question to Claude and get structured JSON response.
+
+        Example prompt DeepEval sends:
+          "Score this answer from 0-1 for faithfulness.
+           Expected: 'QA Engineer'
+           Actual: 'QA Engineer at Cognizant'
+           Respond as: {'score': 0.9, 'reason': '...'}"
+
+        Claude responds with JSON, `instructor` forces it to be valid.
+        """
+        client = instructor.from_anthropic(self.client)
+        return client.messages.create(
+            model=self.model_name,
+            max_tokens=1024,
+            messages=[{"role": "user", "content": prompt}],
+            response_model=schema,
+        )
+
+    async def a_generate(self, prompt: str, schema) -> dict:
+        """Async version (same as above)."""
+        return self.generate(prompt, schema)
+
+    def get_model_name(self):
+        """DeepEval needs this function."""
+        return self.model_name
+
+# ============================================================================
+# STEP 4: YOUR TEST QUESTIONS + CORRECT ANSWERS (The Answer Key)
+# ============================================================================
+
+test_questions = [
+    {
+        "question": "What is Muhammed's current job role?",
+        "correct_answer": "QA Automation Engineer at Cognizant Technology Solutions.",
+    },
+    {
+        "question": "Which certification does he hold?",
+        "correct_answer": "Anthropic Claude Certified Architect.",
+    },
+    {
+        "question": "Name one AI project he built.",
+        "correct_answer": "The AI Mock Interview Coach (FastAPI + Streamlit + Claude + Docker).",
+    },
+]
+
+# ============================================================================
+# STEP 5: RUN THE EVALUATION
+# ============================================================================
+
+def main():
+    print("=" * 80)
+    print("EVALUATING YOUR RAG BOT")
+    print("=" * 80)
+
+    # Create the judge (Claude)
+    judge = SimpleJudge()
+    print("\n✓ Judge ready (Claude)\n")
+
+    # Build your RAG bot
+    bot = build_qa_chain(ANTHROPIC_API_KEY, PINECONE_API_KEY)
+    print("✓ Bot ready (Resume RAG)\n")
+
+    # ================================================================
+    # For each test question:
+    # 1. Ask the bot
+    # 2. Capture: bot's answer, chunks it used, correct answer
+    # 3. Store for grading
+    # ================================================================
+
+    test_cases = []
+
+    for i, test in enumerate(test_questions, 1):
+        print(f"Test {i}: {test['question']}")
+
+        # Ask the bot
+        response = bot.invoke({"query": test["question"]})
+
+        # Extract answer and chunks
+        bot_answer = response["result"]
+        chunks_used = [chunk.page_content for chunk in response["source_documents"]]
+        correct_answer = test["correct_answer"]
+
+        print(f"  Bot said:      {bot_answer}")
+        print(f"  Correct answer: {correct_answer}")
+        print(f"  Chunks used:    {len(chunks_used)} chunks retrieved\n")
+
+        # Create test case (one question + bot answer + correct answer + chunks)
+        test_case = LLMTestCase(
+            input=test["question"],                    # The question
+            actual_output=bot_answer,                  # What bot said
+            expected_output=correct_answer,            # What's correct
+            retrieval_context=chunks_used,             # Chunks it used
+        )
+        test_cases.append(test_case)
+
+    # ================================================================
+    # Create the 4 graders (metrics)
+    # threshold=0.7 means: PASS if score >= 0.7
+    # ================================================================
+
+    graders = [
+        FaithfulnessMetric(threshold=0.7, model=judge),
+        AnswerRelevancyMetric(threshold=0.7, model=judge),
+        ContextualPrecisionMetric(threshold=0.7, model=judge),
+        ContextualRecallMetric(threshold=0.7, model=judge),
+    ]
+
+    # ================================================================
+    # Run the grading
+    # ================================================================
+
+    print("\n" + "=" * 80)
+    print("GRADING IN PROGRESS...")
+    print("=" * 80 + "\n")
+
+    evaluate(test_cases=test_cases, metrics=graders)
+
+    # ================================================================
+    # Done!
+    # ================================================================
+
+    print("\n" + "=" * 80)
+    print("✓ EVALUATION COMPLETE")
+    print("=" * 80)
+    print("\nInterpret results:")
+    print("  Score >= 0.7 = ✅ PASS")
+    print("  Score <  0.7 = ❌ FAIL (needs improvement)")
+
+if __name__ == "__main__":
+    main()
