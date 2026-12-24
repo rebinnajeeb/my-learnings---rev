@@ -1,0 +1,550 @@
+# STEP 1: Virtual Environment
+
+## Windows:
+```
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+## Mac/Linux:
+```
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+---
+
+# STEP 2: requirements.txt
+
+```
+langchain-community
+langchain-classic
+langchain-text-splitters
+langchain-huggingface
+chromadb
+langchain-chroma
+langchain-groq
+sentence-transformers
+unstructured
+unstructured[pdf]
+nltk
+```
+
+```
+pip install -r requirements.txt
+```
+
+---
+
+# STEP 4: rag_doc_ingestion.ipynb
+
+## CELL 1
+```python
+!pip install -q -r requirements.txt
+```
+
+## CELL 2
+```python
+from langchain_community.document_loaders import DirectoryLoader, UnstructuredFileLoader    
+from langchain_text_splitters import CharacterTextSplitter
+#from langchain_experimental.text_splitter import SemanticChunker
+from langchain_huggingface import HuggingFaceEmbeddings     
+from langchain_chroma import Chroma 
+```
+
+## CELL 3
+```python
+import nltk
+import ssl
+
+try:
+    _create_unverified_https_context = ssl._create_unverified_context
+except AttributeError:
+    pass
+else:
+    ssl._create_default_https_context = _create_unverified_https_context
+
+nltk.download("punkt_tab")
+```
+
+## CELL 4
+```python
+docs_dir_path = "./docs_dir"
+vector_db_path = "./vector_db"
+collection_name = "document_collection" 
+```
+
+## CELL 5
+```python
+embedding = HuggingFaceEmbeddings() 
+```
+
+## CELL 6
+```python
+loader = DirectoryLoader(
+    path=docs_dir_path,
+    glob="./*.pdf",
+    loader_cls=UnstructuredFileLoader
+)
+
+documents = loader.load() 
+
+print(f"Loaded {len(documents)} documents")
+```
+
+## CELL 7
+```python
+text_splitter = CharacterTextSplitter(
+    chunk_size=2000,
+    chunk_overlap=500 
+)
+#semantic chunking:
+# -------- NEW CODE --------
+# text_splitter = SemanticChunker(
+#    embeddings=embedding,
+#    breakpoint_threshold_type="percentile"
+#    )
+#SemanticChunker splits text based on meaning using embeddings
+text_chunks = text_splitter.split_documents(documents)
+
+
+
+print(f"Split into {len(text_chunks)} chunks")
+```
+
+## CELL 8
+```python
+vector_store = Chroma.from_documents(
+    documents=text_chunks,
+    embedding=embedding,
+    persist_directory=vector_db_path,
+    collection_name=collection_name 
+) 
+
+print("Vector store created and saved successfully!") 
+```
+
+---
+
+# STEP 5: rag_retrieval.ipynb
+
+## CELL 1
+```python
+import os
+
+from langchain_chroma import Chroma
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_groq import ChatGroq
+from langchain_classic.chains import RetrievalQA
+```
+
+
+## CELL 2
+```python
+os.environ["GROQ_API_KEY"] = "your_groq_api_key"
+```
+
+## CELL 3
+```python
+vector_db_path = "./vector_db"
+collection_name = "document_collection"
+```
+
+## CELL 4
+```python
+embedding = HuggingFaceEmbeddings()
+```
+
+## CELL 5
+```python
+llm = ChatGroq(
+    model="llama-3.1-8b-instant",
+    temperature=0.0
+)
+```
+
+## CELL 6
+```python
+vector_store = Chroma(
+    collection_name=collection_name,
+    embedding_function=embedding,
+    persist_directory=vector_db_path
+) 
+
+print("Vector store loaded successfully!")
+```
+
+## CELL 7
+```python
+# retriever = vector_store.as_retriever(search_type="mmr")
+```
+retriever = vector_store.as_retriever(
+    search_type="mmr",
+    search_kwargs={
+        "k": 5,
+        "filter": {
+            "document_name": "biology.pdf"
+        }
+    }
+)
+
+## CELL 8
+```python
+qa_chain = RetrievalQA.from_chain_type(
+    llm=llm,
+    chain_type="stuff",
+    retriever=retriever,
+    return_source_documents=True
+)
+
+print("QA Chain ready! You can now ask questions.")
+```
+
+## CELL 9
+```python
+query = "What does the document say about Adaptive Radiation?"
+response = qa_chain.invoke({"query": query})
+
+print("ANSWER:")
+print(response["result"])
+print("-" * 80)
+
+print("\nSOURCES:")
+for source in response["source_documents"]:
+    print(source.metadata)
+```
+
+## CELL 10
+```python
+query = "What does the document say about Evolution and Ecosystem?"
+response = qa_chain.invoke({"query": query})
+
+print("ANSWER:")
+print(response["result"])
+print("-" * 80)
+
+print("\nSOURCES:")
+for source in response["source_documents"]:
+    print(source.metadata)
+```
+
+#response["source_documents"] is used to see retrived chunks
+#ie;
+
+print("\nRETRIEVED CHUNKS:")
+
+for source in response["source_documents"]:
+    print(source.page_content)
+    print("--------------------")
+``
+
+
+/*
+1. Faithfulness
+
+Compares:
+Bot’s answer ↔ Retrieved chunks
+
+NOT the question. It doesn’t care about the question at all.
+
+It asks:
+"Every fact the bot said - did it come from the chunks, or did the bot make it up?"
+
+How calculated:
+The Claude judge breaks the bot’s answer into small facts.
+Then checks each fact - is it present in the retrieved chunks or not?
+
+Score = facts found in chunks / total facts in answer
+
+Example:
+Bot says 3 facts.
+2 are in chunks, 1 is not → 2/3 = 0.67
+
+That 1 fact is hallucination.
+
+
+2. Answer Relevancy
+
+Compares:
+Bot’s answer ↔ User’s question
+
+It asks:
+"Did the bot actually answer what was asked, or did it go off-topic?"
+
+How calculated:
+The Claude judge looks at each sentence in the bot’s answer.
+
+Is this sentence helping answer the question,
+or is it unnecessary/unrelated?
+
+Score = relevant sentences / total sentences in answer
+
+Example:
+Question is "Where does Rebin work?"
+
+Bot says 4 sentences:
+- 3 about his job
+- 1 random sentence about his hobbies
+
+Score = 3/4 = 0.75
+
+
+3. Contextual Precision
+
+Compares:
+Retrieved chunks (their order) ↔ Ground truth answer
+
+It asks:
+"The retriever fetched some chunks - are the useful ones at the TOP or buried at the bottom?"
+
+How calculated:
+The Claude judge checks each chunk.
+
+Is it relevant to the ground truth?
+
+Then checks the ranking.
+
+If relevant chunks are at position 1, 2 = good score.
+
+If relevant chunks are at position 4, 5 = bad score.
+
+Example:
+4 chunks retrieved.
+
+Chunk 1 = useful
+Chunk 2 = useless
+Chunk 3 = useful
+Chunk 4 = useless
+
+Score is not perfect because chunk 3 should have been at position 2.
+
+
+4. Contextual Recall
+
+Compares:
+Retrieved chunks ↔ Ground truth answer
+
+It asks:
+"The ground truth has some facts. Did the retriever’s chunks cover ALL those facts?"
+
+How calculated:
+The Claude judge breaks the ground truth into small facts.
+
+Then checks:
+Is each fact present somewhere in the retrieved chunks?
+
+Score = ground truth facts found in chunks / total ground truth facts
+
+Example:
+Ground truth has 4 facts.
+
+Chunks contain 3 of them.
+
+1 fact is missing.
+
+Score = 3/4 = 0.75
+
+The retriever missed one important piece.
+
+
+Quick Summary
+
+Faithfulness
+Answer ↔ Chunks
+Question:
+"Bot made stuff up?"
+
+Answer Relevancy
+Answer ↔ Question
+Question:
+"Bot answered the right thing?"
+
+Contextual Precision
+Chunk order ↔ Ground truth
+Question:
+"Good chunks on top?"
+
+Contextual Recall
+Chunks ↔ Ground truth
+Question:
+"Retriever fetched everything?"
+
+
+How is Contextual Precision scored?ie;good chunks ranked high
+
+Simple version:
+
+Each chunk position gets a score.
+
+If a relevant chunk is at position 1,
+it gets FULL weight.
+
+If a relevant chunk is at position 4,
+it gets very LITTLE weight.
+
+Example with 4 chunks:
+
+Position 1:
+Useless → scores 0
+
+Position 2:
+Useful → scores some
+
+Position 3:
+Useful → scores less (because it’s lower)
+
+Position 4:
+Useless → scores 0
+
+Then average it all.
+
+The more useful chunks at the TOP,
+the higher the final score.
+
+If all useful chunks were at position 1 and 2:
+Score ≈ 1.0
+
+If useful chunks are buried at position 3 and 4:
+Score ≈ 0.5 or lower
+
+
+Semantic Chunking
+
+Semantic chunking converts each sentence to an embedding vector,
+then compares consecutive sentences using cosine similarity.
+
+When the similarity drops sharply between two sentences,
+it means the topic changed.
+
+That is where it makes the cut.
+
+Each chunk ends up containing sentences about the same topic.
+
+This gives better retrieval quality because the chunks are meaningful,
+not just random character splits.
+*/
+
+Q12: What is RAG Fusion?
+
+Normal RAG: 1 question → 1 search → retrieve chunks.
+
+RAG Fusion: 1 question → LLM generates 3-4 DIFFERENT versions of the same question → each version does a separate search → combine ALL results → rerank → pick best chunks.
+
+Example: User asks “Where does Rebin work?”
+
+LLM generates:
+
+“What is Rebin’s current company?”
+“Rebin employment details”
+“Where is Rebin employed?”
+
+Each query searches separately. More queries = more chances of finding the right chunk.
+
+Q: How to handle multi-document RAG?
+
+Solution: Store document name in metadata. Filter by document when needed.
+For multi-document RAG, I store the each document name in metadata and apply metadata filters before retrieval. This removes irrelevant chunks and improves search accuracy and speed
+eg: filter = {"document_name": "Playwright.pdf"}
+
+Q:Each metric tells you WHAT is broken, and each has a different fix:
+
+Faithfulness is LOW (bot is hallucinating)
+
+Problem: Bot is making up facts that are NOT in the retrieved chunks.
+
+Fixes:
+
+Make your prompt stricter — add “Answer ONLY from the given context. If the answer is not in the context, say I don’t know.”
+Lower the LLM temperature to 0 (less creative = less hallucination)
+Use a better/bigger LLM model
+
+Answer Relevancy is LOW (bot gives off-topic answers)
+
+Problem: Bot’s answer doesn’t match the question.
+
+Fixes:
+
+Improve your prompt — be more specific about what format you want
+Use a better LLM model
+Check if the retrieved chunks themselves are off-topic (that’s a retriever problem, not generator)
+
+Contextual Recall is LOW (retriever missing important chunks)
+
+Problem: The retriever is NOT fetching the chunks that contain the answer.
+
+Fixes:
+
+Try different chunking strategy (semantic instead of fixed size)
+Reduce chunk size (smaller chunks = more precise matches)
+Increase K (retrieve more chunks — top 5 instead of top 3)
+Try a better embedding model
+Try hybrid search (keyword + semantic together)
+
+Contextual Precision is LOW (good chunks ranked low)
+
+Problem: Retriever finds the right chunks but they’re buried at bottom.
+
+Fixes:
+
+Add a Reranker (Cohere Rerank, BGE Reranker) to re-sort chunks
+Use MMR instead of plain similarity search
+Try a better embedding model
+Add metadata filters to remove irrelevant chunks before searching
+
+Q5: Why use OCR?
+
+OCR = Optical Character Recognition. It converts IMAGES of text into actual text.
+
+There are two types of PDFs:
+
+Type 1: Digital PDF — You can select and copy text. Text is already stored as characters. Normal parsers (PyPDF, Unstructured) can read it directly. No OCR needed.
+
+Type 2: Scanned PDF — Someone scanned a paper document. It’s basically a PHOTO inside a PDF. You CANNOT select or copy text. If you try to read it with PyPDF, you get nothing.
+
+For Type 2, you NEED OCR. The OCR tool looks at the image, recognizes the letters, and converts them to actual text.
+
+Scanned PDF (image of text) → OCR → actual text → then you can chunk it
+
+Common OCR tools:
+
+Tesseract — free, open source, works locally
+AWS Textract — paid, cloud, very accurate, handles tables too
+Azure Document Intelligence — paid, cloud, best for forms and tables
+Google Document AI — paid, cloud
+
+Question 1: How to chunk a table without losing rows and columns?
+
+Short answer: Don’t store the table AS a table. Convert each ROW into a natural language sentence.
+
+Example table:
+
+| Name   | Role        | Company   | Location |
+|--------|-------------|-----------|----------|
+| Rebin  | QA Engineer | Cognizant | Kerala   |
+| Aarushi| Developer   | Infosys   | Delhi    |
+
+Step 1: Extract the table properly using a parser like pdfplumber:
+
+python
+import pdfplumber
+
+with pdfplumber.open("file.pdf") as pdf:
+    table = pdf.pages[0].extract_tables()
+    # Returns: [['Rebin', 'QA Engineer', 'Cognizant', 'Kerala'], 
+    #           ['Aarushi', 'Developer', 'Infosys', 'Delhi']]
+
+Now you have proper rows and columns as a list.
+
+Step 2: Convert each row into a sentence by combining column headers + cell values:
+
+Row 1 → "Rebin works as a QA Engineer at Cognizant, located in Kerala."
+Row 2 → "Aarushi works as a Developer at Infosys, located in Delhi."
+
+Each row = one chunk. Each chunk is a complete meaningful sentence.
+
+Why this works: The column header (“Role”) and cell value (“QA Engineer”) are NOW connected in one sentence. Nothing is lost. And embedding models understand sentences much better than raw table text.
+
+If the table is too big (50+ rows), group 5-10 rows per chunk so you don’t end up with too many tiny chunks.
+
+Interview answer: “I’d first extract the table using pdfplumber to get proper rows and columns as structured data. Then I’d convert each row into a natural language sentence by combining column headers with cell values. This way the row-column relationship is preserved inside the sentence, and embedding models can understand it properly.”
+
