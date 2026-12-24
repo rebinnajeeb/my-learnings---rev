@@ -1,0 +1,45 @@
+from langchain_groq import ChatGroq
+from langgraph.graph import StateGraph, START, END
+from typing import TypedDict
+import os
+
+os.environ["GROQ_API_KEY"] = "your_key"
+
+llm = ChatGroq(
+    model="llama-3.3-70b-versatile",
+    temperature=0.1
+)
+
+# STEP 1: State
+class ChatState(TypedDict):
+    question: str
+    answer: str
+
+
+# STEP 2: Node
+def chatbot(state: ChatState):
+    response = llm.invoke(state["question"])
+
+    return {"answer": response.content}
+
+
+# STEP 3: Graph
+graph = StateGraph(ChatState)
+
+# STEP 4: Add Node
+graph.add_node("chatbot", chatbot)
+
+# STEP 5: Add Edges
+graph.add_edge(START, "chatbot")
+graph.add_edge("chatbot", END)
+
+# STEP 6: Compile
+app = graph.compile()
+
+# STEP 7: Run
+result = app.invoke({
+    "question": "What is Python?",
+    "answer": ""
+})
+
+print(result["answer"])
